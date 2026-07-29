@@ -74,6 +74,11 @@ function setScreen(screen) {
   render();
 }
 
+function startQuestionnaire() {
+  setScreen('questionnaire');
+  saveCurrentStep(1);
+}
+
 function updateAnswers(partial) {
   state.answers = { ...state.answers, ...partial };
   saveAnswers(state.answers);
@@ -212,6 +217,11 @@ function renderLanding() {
           SkillWeek AI padeda susidaryti individualų savaitės planą pagal tavo tikslą,
           dabartinį lygį, turimą laiką ir mokymosi įpročius – viskas naršyklėje, be registracijos.
         </p>
+        <div class="hero__cta">
+          <button type="button" class="btn btn--primary btn--large btn--hero" id="btn-start-hero">
+            Sukurti mano 7 dienų planą
+          </button>
+        </div>
         <img
           src="/visuals/skillweek-hero.png"
           alt="Mokymosi plano iliustracija"
@@ -301,10 +311,8 @@ function renderLanding() {
 }
 
 function bindLandingEvents() {
-  document.getElementById('btn-start')?.addEventListener('click', () => {
-    setScreen('questionnaire');
-    saveCurrentStep(1);
-  });
+  document.getElementById('btn-start')?.addEventListener('click', startQuestionnaire);
+  document.getElementById('btn-start-hero')?.addEventListener('click', startQuestionnaire);
 
   setupVideoEmbed();
 }
@@ -402,9 +410,11 @@ function renderQuestionInput(question) {
               value="${opt.value}"
               ${value === opt.value ? 'checked' : ''}
             />
+            <span class="option-card__indicator" aria-hidden="true"></span>
             <span class="option-card__content">
               <span class="option-card__label">${opt.label}</span>
               ${opt.hint ? `<span class="option-card__hint">${opt.hint}</span>` : ''}
+              ${value === opt.value ? '<span class="option-card__selected-label">Pasirinkta</span>' : ''}
             </span>
           </label>
         `,
@@ -428,7 +438,8 @@ function renderQuestionInput(question) {
               value="${day.id}"
               ${selected.includes(day.id) ? 'checked' : ''}
             />
-            <span>${day.label}</span>
+            <span class="day-chip__indicator" aria-hidden="true"></span>
+            <span class="day-chip__label">${day.label}</span>
           </label>
         `,
         ).join('')}
@@ -460,14 +471,8 @@ function bindQuestionnaireEvents() {
     document.querySelectorAll(`input[name="${question.id}"]`).forEach((radio) => {
       radio.addEventListener('change', (e) => {
         updateAnswers({ [question.id]: e.target.value });
-        document.querySelectorAll('.option-card').forEach((card) => {
-          card.classList.toggle('option-card--selected', card.querySelector('input')?.checked);
-        });
-        if (state.error) {
-          state.error = null;
-          const errEl = document.querySelector('.error-message');
-          errEl?.remove();
-        }
+        state.error = null;
+        render();
       });
     });
   }
@@ -479,14 +484,8 @@ function bindQuestionnaireEvents() {
           (el) => el.value,
         );
         updateAnswers({ [question.id]: checked });
-        document.querySelectorAll('.day-chip').forEach((chip) => {
-          chip.classList.toggle('day-chip--selected', chip.querySelector('input')?.checked);
-        });
-        if (state.error) {
-          state.error = null;
-          const errEl = document.querySelector('.error-message');
-          errEl?.remove();
-        }
+        state.error = null;
+        render();
       });
     });
   }
@@ -498,11 +497,34 @@ function bindQuestionnaireEvents() {
 
 /* ── Rezultato ekranas ── */
 
+const GOAL_LABELS = {
+  pagrindai: 'Susipažinti su pagrindais',
+  praktika: 'Pagerinti praktinius gebėjimus',
+  projektas: 'Sukurti projektą',
+  terminas: 'Pasiruošti terminui',
+};
+
+const METHOD_LABELS = {
+  video: 'Vaizdo įrašai',
+  text: 'Tekstas',
+  practice: 'Praktinės užduotys',
+  mixed: 'Mišrus būdas',
+};
+
+const HOURS_LABELS = {
+  '1-3': '1–3 val.',
+  '4-6': '4–6 val.',
+  '7-10': '7–10 val.',
+};
+
 function renderResult() {
-  const { result } = state;
+  const { result, answers } = state;
   if (!result) return '';
 
   const directionClass = `direction-badge--${result.direction.id}`;
+  const goalLabel = GOAL_LABELS[answers.goal] ?? '—';
+  const methodLabel = METHOD_LABELS[answers.learningMethod] ?? '—';
+  const hoursLabel = HOURS_LABELS[result.summary.weeklyHours] ?? result.summary.weeklyHours;
 
   return `
     <div class="screen screen--result">
@@ -515,32 +537,56 @@ function renderResult() {
           height="50"
         />
         <h1 class="result-header__title">Tavo 7 dienų planas paruoštas!</h1>
+        <p class="result-header__skill">${escapeHtml(result.skill)}</p>
       </header>
 
-      <section class="result-summary">
-        <div class="result-summary__skill">
-          <span class="result-label">Mokymosi įgūdis</span>
-          <span class="result-value result-value--skill">${escapeHtml(result.skill)}</span>
-        </div>
-        <div class="result-summary__direction">
-          <span class="result-label">Plano kryptis</span>
+      <div class="result-actions-top">
+        <button type="button" class="btn btn--primary btn--large btn--copy-top" id="btn-copy-top">
+          Kopijuoti mano planą
+        </button>
+      </div>
+
+      <section class="plan-overview" aria-label="Plano santrauka">
+        <div class="plan-overview__item">
+          <span class="plan-overview__label">Plano kryptis</span>
           <span class="direction-badge ${directionClass}">${result.direction.label}</span>
-          <p class="direction-description">${result.direction.description}</p>
+        </div>
+        <div class="plan-overview__item">
+          <span class="plan-overview__label">Aktyvios dienos</span>
+          <span class="plan-overview__value">${result.summary.activeDays} iš 7</span>
+        </div>
+        <div class="plan-overview__item">
+          <span class="plan-overview__label">Savaitės laikas</span>
+          <span class="plan-overview__value">${hoursLabel}</span>
+        </div>
+        <div class="plan-overview__item">
+          <span class="plan-overview__label">Pagrindinis tikslas</span>
+          <span class="plan-overview__value">${goalLabel}</span>
         </div>
       </section>
 
       <section class="result-plan" aria-label="7 dienų planas">
-        <h2 class="section-title">Preliminarus 7 dienų planas</h2>
+        <h2 class="section-title">Kasdienės užduotys</h2>
         <ol class="plan-list">
           ${result.days
-            .map(
-              (day) => `
-            <li class="plan-item ${day.active ? 'plan-item--active' : 'plan-item--rest'}">
+            .map((day) =>
+              day.active
+                ? `
+            <li class="plan-item plan-item--active">
               <div class="plan-item__header">
                 <span class="plan-item__day">${day.day}</span>
-                <span class="plan-item__duration">${day.duration}</span>
+                <div class="plan-item__meta">
+                  <span class="plan-item__type">${methodLabel}</span>
+                  <span class="plan-item__duration">${day.duration}</span>
+                </div>
               </div>
               <p class="plan-item__task">${escapeHtml(day.task)}</p>
+            </li>
+          `
+                : `
+            <li class="plan-item plan-item--rest">
+              <span class="plan-item__day">${day.day}</span>
+              <span class="plan-item__rest-label">Poilsio diena</span>
             </li>
           `,
             )
@@ -574,10 +620,7 @@ function renderResult() {
       </section>
 
       <footer class="result-footer">
-        <button type="button" class="btn btn--secondary" id="btn-copy">
-          Kopijuoti rezultatą
-        </button>
-        <button type="button" class="btn btn--primary" id="btn-restart">
+        <button type="button" class="btn btn--secondary" id="btn-restart">
           Pradėti iš naujo
         </button>
       </footer>
@@ -623,7 +666,7 @@ function renderResult() {
 }
 
 function bindResultEvents() {
-  document.getElementById('btn-copy')?.addEventListener('click', handleCopyResult);
+  document.getElementById('btn-copy-top')?.addEventListener('click', handleCopyResult);
   document.getElementById('btn-restart')?.addEventListener('click', handleRestart);
   setupTallyEmbed();
 }

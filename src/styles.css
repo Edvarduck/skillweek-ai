@@ -6,6 +6,9 @@
   --color-primary: #2563eb;
   --color-primary-dark: #1d4ed8;
   --color-primary-light: #dbeafe;
+  --color-accent: #7c3aed;
+  --color-accent-dark: #6d28d9;
+  --color-accent-light: #ede9fe;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
   --color-border: #e2e8f0;
@@ -132,15 +135,15 @@ button {
 }
 
 .hero__logo {
-  margin: 0 auto 1.5rem;
-  width: min(220px, 70vw);
+  margin: 0 auto 1rem;
+  width: min(180px, 55vw);
 }
 
 .hero__title {
   font-size: clamp(1.75rem, 5vw, 2.5rem);
   font-weight: 700;
   line-height: 1.25;
-  margin: 0 0 1rem;
+  margin: 0 0 0.75rem;
   color: var(--color-text);
 }
 
@@ -148,11 +151,21 @@ button {
   font-size: clamp(1rem, 2.5vw, 1.125rem);
   color: var(--color-text-muted);
   max-width: 600px;
-  margin: 0 auto 2rem;
+  margin: 0 auto 1.25rem;
+}
+
+.hero__cta {
+  margin: 0 auto 1.5rem;
+}
+
+.btn--hero {
+  width: 100%;
+  max-width: 380px;
+  min-height: 3.25rem;
 }
 
 .hero__illustration {
-  margin: 0 auto 2.5rem;
+  margin: 0 auto 2rem;
   width: min(600px, 100%);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -491,25 +504,52 @@ button {
 }
 
 .option-card:hover {
-  border-color: #93c5fd;
+  border-color: #c4b5fd;
 }
 
 .option-card--selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-light);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .option-card input[type='radio'] {
-  margin-top: 0.25rem;
-  accent-color: var(--color-primary);
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.option-card__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.1rem;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
   flex-shrink: 0;
+  background: var(--color-surface);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.option-card--selected .option-card__indicator {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.option-card--selected .option-card__indicator::after {
+  content: '✓';
 }
 
 .option-card__content {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  flex: 1;
 }
 
 .option-card__label {
@@ -517,9 +557,23 @@ button {
   font-size: 1rem;
 }
 
+.option-card--selected .option-card__label {
+  color: var(--color-accent-dark);
+}
+
 .option-card__hint {
   font-size: 0.875rem;
   color: var(--color-text-muted);
+}
+
+.option-card__selected-label {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-accent-dark);
 }
 
 /* ── Savaitės dienos ── */
@@ -532,7 +586,9 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 3rem;
+  gap: 0.35rem;
+  min-width: 3.25rem;
+  min-height: 2.75rem;
   padding: 0.625rem 0.875rem;
   margin: 0 0.5rem 0.5rem 0;
   background: var(--color-surface);
@@ -541,7 +597,7 @@ button {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.95rem;
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .day-chip input {
@@ -550,10 +606,31 @@ button {
   pointer-events: none;
 }
 
+.day-chip__indicator {
+  display: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-accent-dark);
+}
+
 .day-chip--selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-light);
-  color: var(--color-primary-dark);
+  border-color: var(--color-accent);
+  background: var(--color-accent-light);
+  color: var(--color-accent-dark);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.day-chip--selected .day-chip__indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.day-chip--selected .day-chip__indicator::before {
+  content: '✓';
 }
 
 .days-hint {
@@ -582,17 +659,69 @@ button {
 
 .result-header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
 }
 
 .result-header__logo {
-  margin: 0 auto 1rem;
+  margin: 0 auto 0.75rem;
 }
 
 .result-header__title {
   font-size: clamp(1.5rem, 4vw, 2rem);
   font-weight: 700;
+  margin: 0 0 0.35rem;
+}
+
+.result-header__skill {
   margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.result-actions-top {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+.btn--copy-top {
+  width: 100%;
+  max-width: 360px;
+  min-height: 3.25rem;
+}
+
+.plan-overview {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.plan-overview__item {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.875rem 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.plan-overview__label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.plan-overview__value {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.35;
 }
 
 .result-summary {
@@ -662,31 +791,46 @@ button {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .plan-item {
   background: var(--color-surface);
   border-radius: var(--radius-md);
-  padding: 1rem 1.125rem;
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
 }
 
 .plan-item--active {
+  padding: 0.875rem 1rem;
   border-left: 4px solid var(--color-primary);
 }
 
 .plan-item--rest {
-  opacity: 0.75;
-  border-left: 4px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  background: var(--color-bg);
+  border-style: dashed;
+  opacity: 0.65;
+  box-shadow: none;
 }
 
 .plan-item__header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 0.75rem;
   margin-bottom: 0.35rem;
+}
+
+.plan-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
 }
 
 .plan-item__day {
@@ -694,20 +838,35 @@ button {
   font-size: 0.95rem;
 }
 
+.plan-item__type {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  background: var(--color-primary-light);
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
 .plan-item__duration {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-muted);
   background: var(--color-bg);
-  padding: 0.2rem 0.5rem;
+  padding: 0.15rem 0.5rem;
   border-radius: 999px;
 }
 
 .plan-item__task {
   margin: 0;
-  font-size: 0.925rem;
+  font-size: 0.9rem;
   color: var(--color-text-muted);
   line-height: 1.5;
+}
+
+.plan-item__rest-label {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-style: italic;
 }
 
 .result-info {
@@ -773,10 +932,11 @@ button {
   flex-wrap: wrap;
   gap: 0.75rem;
   justify-content: center;
+  margin-top: 1.5rem;
 }
 
 .result-footer .btn {
-  min-width: 180px;
+  min-width: 200px;
 }
 
 /* ── Atsiliepimų forma ── */
@@ -892,6 +1052,10 @@ button {
     padding: 2.5rem 2rem 4rem;
   }
 
+  .plan-overview {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
   .result-info {
     flex-direction: row;
   }
@@ -917,6 +1081,16 @@ button {
 
   .result-footer .btn {
     width: 100%;
+  }
+
+  .btn--hero,
+  .btn--copy-top {
+    width: 100%;
+    max-width: none;
+  }
+
+  .plan-overview {
+    grid-template-columns: 1fr;
   }
 
   .feedback-embed {
