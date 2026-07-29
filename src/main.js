@@ -1,0 +1,675 @@
+/**
+ * SkillWeek AI – pagrindinis aplikacijos modulis.
+ * Valdo ekranus: pradžia, klausimynas, rezultatas.
+ */
+
+import {
+  QUESTIONS,
+  TOTAL_STEPS,
+  getQuestionByStep,
+  getDefaultAnswers,
+  WEEKDAYS,
+} from './questions.js';
+import { generatePlan, formatResultForCopy } from './planGenerator.js';
+import { loadKnowledgeBase, findBestMatch } from './knowledgeBase.js';
+import {
+  saveAnswers,
+  loadAnswers,
+  saveCurrentStep,
+  loadCurrentStep,
+  saveResult,
+  loadResult,
+  clearAll,
+} from './storage.js';
+
+const app = document.getElementById('app');
+
+const HEYGEN_VIDEO_URL =
+  'https://app.heygen.com/videos/skillweek-ai-tavo-mokymosi-planas-8d570031417f4e3a849e45619d7186c2';
+const HEYGEN_EMBED_URL = 'https://app.heygen.com/share/8d570031417f4e3a849e45619d7186c2';
+
+const TALLY_FORM_URL = 'https://tally.so/r/GxaQeQ';
+const TALLY_EMBED_URL =
+  'https://tally.so/embed/GxaQeQ?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1';
+
+const VIDEO_TRANSCRIPT = `Sveiki! Jeigu norite išmokti naują įgūdį, bet nežinote, kaip mokymąsi sutalpinti į savo savaitę, „SkillWeek AI“ padės susidaryti realistišką planą.
+
+Jums reikės atsakyti į septynis trumpus klausimus apie norimą įgūdį, dabartinį lygį, tikslą, turimą laiką, tinkamas mokymosi dienas, mėgstamą mokymosi būdą ir pagrindinę kliūtį.
+
+Pagal jūsų atsakymus sistema parinks tinkamiausią mokymosi intensyvumą ir pateiks individualų septynių dienų planą, konkrečias užduotis, rekomenduojamą sesijų trukmę bei paaiškinimą, kodėl pasirinktas toks planas.
+
+Kai būsite pasiruošę, spauskite „Sukurti mano planą“ ir pradėkite.`;
+
+let state = {
+  screen: 'landing',
+  currentStep: 1,
+  answers: getDefaultAnswers(),
+  result: null,
+  error: null,
+};
+
+async function init() {
+  await loadKnowledgeBase();
+
+  const savedAnswers = loadAnswers();
+  const savedResult = loadResult();
+  const savedStep = loadCurrentStep();
+
+  if (savedResult) {
+    state.screen = 'result';
+    state.result = savedResult;
+    state.answers = savedAnswers ?? getDefaultAnswers();
+  } else if (savedAnswers) {
+    state.screen = 'questionnaire';
+    state.answers = { ...getDefaultAnswers(), ...savedAnswers };
+    state.currentStep = savedStep >= 1 && savedStep <= TOTAL_STEPS ? savedStep : 1;
+  }
+
+  render();
+}
+
+function setScreen(screen) {
+  state.screen = screen;
+  state.error = null;
+  render();
+}
+
+function updateAnswers(partial) {
+  state.answers = { ...state.answers, ...partial };
+  saveAnswers(state.answers);
+}
+
+function validateCurrentStep() {
+  const question = getQuestionByStep(state.currentStep);
+  if (!question) return null;
+
+  const value = state.answers[question.id];
+  return question.validate(value);
+}
+
+function goToStep(step) {
+  state.currentStep = step;
+  state.error = null;
+  saveCurrentStep(step);
+  render();
+}
+
+function handleNext() {
+  const error = validateCurrentStep();
+  if (error) {
+    state.error = error;
+    render();
+    return;
+  }
+
+  if (state.currentStep < TOTAL_STEPS) {
+    goToStep(state.currentStep + 1);
+  }
+}
+
+function handleBack() {
+  if (state.currentStep > 1) {
+    goToStep(state.currentStep - 1);
+  } else {
+    setScreen('landing');
+  }
+}
+
+function handleGeneratePlan() {
+  const error = validateCurrentStep();
+  if (error) {
+    state.error = error;
+    render();
+    return;
+  }
+
+  const kbMatch = findBestMatch(state.answers);
+  const result = generatePlan(state.answers, kbMatch);
+  state.result = result;
+  saveResult(result);
+  state.screen = 'result';
+  state.error = null;
+  render();
+}
+
+function handleRestart() {
+  clearAll();
+  state = {
+    screen: 'landing',
+    currentStep: 1,
+    answers: getDefaultAnswers(),
+    result: null,
+    error: null,
+  };
+  render();
+}
+
+async function handleCopyResult() {
+  if (!state.result) return;
+
+  const text = formatResultForCopy(state.result);
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Rezultatas nukopijuotas!');
+  } catch {
+    showToast('Nepavyko nukopijuoti. Bandykite pažymėti tekstą rankiniu būdu.');
+  }
+}
+
+function showToast(message) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  toast.setAttribute('role', 'status');
+  document.body.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('toast--visible'));
+
+  setTimeout(() => {
+    toast.classList.remove('toast--visible');
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+function render() {
+  switch (state.screen) {
+    case 'landing':
+      app.innerHTML = renderLanding();
+      bindLandingEvents();
+      break;
+    case 'questionnaire':
+      app.innerHTML = renderQuestionnaire();
+      bindQuestionnaireEvents();
+      break;
+    case 'result':
+      app.innerHTML = renderResult();
+      bindResultEvents();
+      break;
+    default:
+      app.innerHTML = renderLanding();
+      bindLandingEvents();
+  }
+}
+
+/* ── Pradžios ekranas ── */
+
+function renderLanding() {
+  return `
+    <div class="screen screen--landing">
+      <header class="hero">
+        <img
+          src="/visuals/skillweek-logo.png"
+          alt="SkillWeek AI logotipas"
+          class="hero__logo"
+          width="220"
+          height="80"
+        />
+        <h1 class="hero__title">Susikurk realistišką 7 dienų mokymosi planą</h1>
+        <p class="hero__subtitle">
+          SkillWeek AI padeda susidaryti individualų savaitės planą pagal tavo tikslą,
+          dabartinį lygį, turimą laiką ir mokymosi įpročius – viskas naršyklėje, be registracijos.
+        </p>
+        <img
+          src="/visuals/skillweek-hero.png"
+          alt="Mokymosi plano iliustracija"
+          class="hero__illustration"
+          width="600"
+          height="400"
+        />
+      </header>
+
+      <section class="features" aria-label="Pagrindinės funkcijos">
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--goal" aria-hidden="true"></div>
+          <h2 class="feature-card__title">Aiškus tikslas</h2>
+          <p class="feature-card__text">
+            Apibrėžk, ko nori pasiekti, ir gauk planą, pritaikytą tavo lygiui bei prioritetams.
+          </p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--plan" aria-hidden="true"></div>
+          <h2 class="feature-card__title">7 dienų planas</h2>
+          <p class="feature-card__text">
+            Kasdienės užduotys pagal tavo laiką, dienas ir mėgstamą mokymosi būdą.
+          </p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card__icon feature-card__icon--progress" aria-hidden="true"></div>
+          <h2 class="feature-card__title">Progreso sekimas</h2>
+          <p class="feature-card__text">
+            Realistiškas tempas ir patarimai, padedantys įveikti dažniausias kliūtis.
+          </p>
+        </article>
+      </section>
+
+      <section class="video-section" aria-labelledby="video-section-title">
+        <h2 id="video-section-title" class="video-section__title">Kaip veikia SkillWeek AI?</h2>
+        <p class="video-section__intro">
+          Peržiūrėk trumpą instrukciją ir sužinok, kokios informacijos reikės bei kokį rezultatą gausi.
+        </p>
+
+        <div class="video-embed" id="video-embed">
+          <iframe
+            class="video-embed__iframe"
+            id="heygen-iframe"
+            src="${HEYGEN_EMBED_URL}"
+            title="SkillWeek AI naudojimosi instrukcija"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowfullscreen
+            loading="lazy"
+            hidden
+          ></iframe>
+          <div class="video-embed__fallback" id="video-fallback">
+            <div class="video-embed__fallback-inner">
+              <span class="video-embed__play-icon" aria-hidden="true">▶</span>
+              <p class="video-embed__fallback-text">SkillWeek AI – naudojimosi instrukcija</p>
+              <button type="button" class="btn btn--primary" id="btn-watch-video">
+                Peržiūrėti instrukciją
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p class="video-section__backup">
+          <a href="${HEYGEN_VIDEO_URL}" target="_blank" rel="noopener noreferrer">
+            Atidaryti vaizdo įrašą naujame lange
+          </a>
+        </p>
+
+        <details class="video-transcript">
+          <summary class="video-transcript__toggle">Rodyti vaizdo įrašo tekstą</summary>
+          <div class="video-transcript__content">
+            ${VIDEO_TRANSCRIPT.split('\n\n').map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+          </div>
+        </details>
+      </section>
+
+      <div class="cta-wrap">
+        <button type="button" class="btn btn--primary btn--large" id="btn-start">
+          Sukurti mano planą
+        </button>
+      </div>
+
+      <footer class="footer">
+        <p>SkillWeek AI &copy; ${new Date().getFullYear()}</p>
+      </footer>
+    </div>
+  `;
+}
+
+function bindLandingEvents() {
+  document.getElementById('btn-start')?.addEventListener('click', () => {
+    setScreen('questionnaire');
+    saveCurrentStep(1);
+  });
+
+  setupVideoEmbed();
+}
+
+function setupVideoEmbed() {
+  const iframe = document.getElementById('heygen-iframe');
+  const fallback = document.getElementById('video-fallback');
+  const watchBtn = document.getElementById('btn-watch-video');
+  if (!iframe || !fallback || !watchBtn) return;
+
+  watchBtn.addEventListener('click', () => {
+    iframe.hidden = false;
+    fallback.hidden = true;
+    window.open(HEYGEN_VIDEO_URL, '_blank', 'noopener,noreferrer');
+  });
+}
+
+/* ── Klausimynas ── */
+
+function renderQuestionnaire() {
+  const question = getQuestionByStep(state.currentStep);
+  if (!question) return '';
+
+  const progress = Math.round((state.currentStep / TOTAL_STEPS) * 100);
+
+  return `
+    <div class="screen screen--questionnaire">
+      <header class="quiz-header">
+        <img
+          src="/visuals/skillweek-logo.png"
+          alt="SkillWeek AI"
+          class="quiz-header__logo"
+          width="140"
+          height="50"
+        />
+        <div class="progress" role="progressbar" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress__bar" style="width: ${progress}%"></div>
+        </div>
+        <p class="progress__label">Žingsnis ${state.currentStep} iš ${TOTAL_STEPS}</p>
+      </header>
+
+      <main class="quiz-body">
+        <h1 class="quiz-body__title">${question.title}</h1>
+        <p class="quiz-body__description">${question.description}</p>
+
+        <div class="quiz-body__input">
+          ${renderQuestionInput(question)}
+        </div>
+
+        ${state.error ? `<p class="error-message" role="alert">${state.error}</p>` : ''}
+      </main>
+
+      <footer class="quiz-footer">
+        <button type="button" class="btn btn--secondary" id="btn-back">
+          Atgal
+        </button>
+        ${
+          state.currentStep === TOTAL_STEPS
+            ? `<button type="button" class="btn btn--primary" id="btn-generate">Sukurti planą</button>`
+            : `<button type="button" class="btn btn--primary" id="btn-next">Toliau</button>`
+        }
+      </footer>
+    </div>
+  `;
+}
+
+function renderQuestionInput(question) {
+  const value = state.answers[question.id];
+
+  if (question.type === 'text') {
+    return `
+      <label class="sr-only" for="input-${question.id}">${question.title}</label>
+      <input
+        type="text"
+        id="input-${question.id}"
+        class="text-input"
+        placeholder="${question.placeholder ?? ''}"
+        value="${escapeHtml(value)}"
+        autocomplete="off"
+      />
+    `;
+  }
+
+  if (question.type === 'radio') {
+    return `
+      <fieldset class="option-group">
+        <legend class="sr-only">${question.title}</legend>
+        ${question.options
+          .map(
+            (opt) => `
+          <label class="option-card ${value === opt.value ? 'option-card--selected' : ''}">
+            <input
+              type="radio"
+              name="${question.id}"
+              value="${opt.value}"
+              ${value === opt.value ? 'checked' : ''}
+            />
+            <span class="option-card__content">
+              <span class="option-card__label">${opt.label}</span>
+              ${opt.hint ? `<span class="option-card__hint">${opt.hint}</span>` : ''}
+            </span>
+          </label>
+        `,
+          )
+          .join('')}
+      </fieldset>
+    `;
+  }
+
+  if (question.type === 'checkbox') {
+    const selected = Array.isArray(value) ? value : [];
+    return `
+      <fieldset class="option-group option-group--days">
+        <legend class="sr-only">${question.title}</legend>
+        ${WEEKDAYS.map(
+          (day) => `
+          <label class="day-chip ${selected.includes(day.id) ? 'day-chip--selected' : ''}">
+            <input
+              type="checkbox"
+              name="${question.id}"
+              value="${day.id}"
+              ${selected.includes(day.id) ? 'checked' : ''}
+            />
+            <span>${day.label}</span>
+          </label>
+        `,
+        ).join('')}
+        <p class="days-hint">Pasirinkite visas dienas, kuriomis galite mokytis</p>
+      </fieldset>
+    `;
+  }
+
+  return '';
+}
+
+function bindQuestionnaireEvents() {
+  const question = getQuestionByStep(state.currentStep);
+  if (!question) return;
+
+  if (question.type === 'text') {
+    const input = document.getElementById(`input-${question.id}`);
+    input?.addEventListener('input', (e) => {
+      updateAnswers({ [question.id]: e.target.value });
+      if (state.error) {
+        state.error = null;
+        render();
+      }
+    });
+    input?.focus();
+  }
+
+  if (question.type === 'radio') {
+    document.querySelectorAll(`input[name="${question.id}"]`).forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        updateAnswers({ [question.id]: e.target.value });
+        document.querySelectorAll('.option-card').forEach((card) => {
+          card.classList.toggle('option-card--selected', card.querySelector('input')?.checked);
+        });
+        if (state.error) {
+          state.error = null;
+          const errEl = document.querySelector('.error-message');
+          errEl?.remove();
+        }
+      });
+    });
+  }
+
+  if (question.type === 'checkbox') {
+    document.querySelectorAll(`input[name="${question.id}"]`).forEach((checkbox) => {
+      checkbox.addEventListener('change', () => {
+        const checked = [...document.querySelectorAll(`input[name="${question.id}"]:checked`)].map(
+          (el) => el.value,
+        );
+        updateAnswers({ [question.id]: checked });
+        document.querySelectorAll('.day-chip').forEach((chip) => {
+          chip.classList.toggle('day-chip--selected', chip.querySelector('input')?.checked);
+        });
+        if (state.error) {
+          state.error = null;
+          const errEl = document.querySelector('.error-message');
+          errEl?.remove();
+        }
+      });
+    });
+  }
+
+  document.getElementById('btn-back')?.addEventListener('click', handleBack);
+  document.getElementById('btn-next')?.addEventListener('click', handleNext);
+  document.getElementById('btn-generate')?.addEventListener('click', handleGeneratePlan);
+}
+
+/* ── Rezultato ekranas ── */
+
+function renderResult() {
+  const { result } = state;
+  if (!result) return '';
+
+  const directionClass = `direction-badge--${result.direction.id}`;
+
+  return `
+    <div class="screen screen--result">
+      <header class="result-header">
+        <img
+          src="/visuals/skillweek-logo.png"
+          alt="SkillWeek AI"
+          class="result-header__logo"
+          width="140"
+          height="50"
+        />
+        <h1 class="result-header__title">Tavo 7 dienų planas paruoštas!</h1>
+      </header>
+
+      <section class="result-summary">
+        <div class="result-summary__skill">
+          <span class="result-label">Mokymosi įgūdis</span>
+          <span class="result-value result-value--skill">${escapeHtml(result.skill)}</span>
+        </div>
+        <div class="result-summary__direction">
+          <span class="result-label">Plano kryptis</span>
+          <span class="direction-badge ${directionClass}">${result.direction.label}</span>
+          <p class="direction-description">${result.direction.description}</p>
+        </div>
+      </section>
+
+      <section class="result-plan" aria-label="7 dienų planas">
+        <h2 class="section-title">Preliminarus 7 dienų planas</h2>
+        <ol class="plan-list">
+          ${result.days
+            .map(
+              (day) => `
+            <li class="plan-item ${day.active ? 'plan-item--active' : 'plan-item--rest'}">
+              <div class="plan-item__header">
+                <span class="plan-item__day">${day.day}</span>
+                <span class="plan-item__duration">${day.duration}</span>
+              </div>
+              <p class="plan-item__task">${escapeHtml(day.task)}</p>
+            </li>
+          `,
+            )
+            .join('')}
+        </ol>
+      </section>
+
+      <section class="result-info">
+        ${
+          result.knowledgeBase
+            ? `
+        <div class="info-card info-card--kb">
+          <h2 class="info-card__title">Rekomendacija iš žinių bazės</h2>
+          <p class="info-card__meta">Įrašas: ${escapeHtml(result.knowledgeBase.id)}</p>
+          <p class="info-card__text">${escapeHtml(result.knowledgeBase.recommendation)}</p>
+          <p class="info-card__risk">
+            <strong>Rizika:</strong> ${escapeHtml(result.knowledgeBase.risk)}
+          </p>
+        </div>
+        `
+            : ''
+        }
+        <div class="info-card">
+          <h2 class="info-card__title">Kodėl pasirinkta tokia kryptis?</h2>
+          <p class="info-card__text">${result.explanation}</p>
+        </div>
+        <div class="info-card info-card--tip">
+          <h2 class="info-card__title">Patarimas pagal tavo kliūtį</h2>
+          <p class="info-card__text">${result.advice}</p>
+        </div>
+      </section>
+
+      <footer class="result-footer">
+        <button type="button" class="btn btn--secondary" id="btn-copy">
+          Kopijuoti rezultatą
+        </button>
+        <button type="button" class="btn btn--primary" id="btn-restart">
+          Pradėti iš naujo
+        </button>
+      </footer>
+
+      <section class="feedback-section" aria-labelledby="feedback-section-title">
+        <h2 id="feedback-section-title" class="feedback-section__title">Kaip vertinate savo planą?</h2>
+        <p class="feedback-section__intro">
+          Palikite trumpą atsiliepimą apie gautą planą arba praneškite, jeigu naudojantis produktu kilo problema.
+        </p>
+
+        <div class="feedback-embed" id="feedback-embed">
+          <iframe
+            id="tally-iframe"
+            data-tally-src="${TALLY_EMBED_URL}"
+            loading="lazy"
+            width="100%"
+            height="480"
+            frameborder="0"
+            marginheight="0"
+            marginwidth="0"
+            title="SkillWeek AI – Atsiliepimas"
+          ></iframe>
+          <div class="feedback-embed__fallback" id="tally-fallback" hidden>
+            <a
+              href="${TALLY_FORM_URL}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn--primary"
+            >
+              Pateikti atsiliepimą
+            </a>
+          </div>
+        </div>
+
+        <p class="feedback-section__backup">
+          <a href="${TALLY_FORM_URL}" target="_blank" rel="noopener noreferrer">
+            Atidaryti formą naujame lange
+          </a>
+        </p>
+      </section>
+    </div>
+  `;
+}
+
+function bindResultEvents() {
+  document.getElementById('btn-copy')?.addEventListener('click', handleCopyResult);
+  document.getElementById('btn-restart')?.addEventListener('click', handleRestart);
+  setupTallyEmbed();
+}
+
+function setupTallyEmbed() {
+  const iframe = document.getElementById('tally-iframe');
+  const fallback = document.getElementById('tally-fallback');
+  if (!iframe) return;
+
+  const showFallback = () => {
+    if (fallback) fallback.hidden = false;
+    iframe.hidden = true;
+  };
+
+  const loadEmbeds = () => {
+    if (typeof window.Tally !== 'undefined') {
+      window.Tally.loadEmbeds();
+    } else {
+      showFallback();
+    }
+  };
+
+  iframe.addEventListener('error', showFallback);
+
+  const scriptSrc = 'https://tally.so/widgets/embed.js';
+  const existing = document.querySelector(`script[src="${scriptSrc}"]`);
+
+  if (existing) {
+    loadEmbeds();
+    return;
+  }
+
+  const script = document.createElement('script');
+  script.src = scriptSrc;
+  script.onload = loadEmbeds;
+  script.onerror = showFallback;
+  document.body.appendChild(script);
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+init();
