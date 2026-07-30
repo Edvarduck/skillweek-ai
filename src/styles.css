@@ -265,6 +265,35 @@ button {
   border: 0;
 }
 
+.video-embed__poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+}
+
+.video-embed__poster:hover {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.video-embed__poster:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+
+.video-embed__poster[hidden] {
+  display: none;
+}
+
 .video-embed__fallback {
   position: absolute;
   inset: 0;
@@ -320,6 +349,10 @@ button {
 .video-embed__cta {
   margin-top: 0.25rem;
   pointer-events: none;
+}
+
+.video-section__backup[hidden] {
+  display: none;
 }
 
 .video-section__backup {

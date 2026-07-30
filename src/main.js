@@ -26,6 +26,7 @@ const app = document.getElementById('app');
 
 const HEYGEN_VIDEO_URL =
   'https://app.heygen.com/videos/skillweek-ai-tavo-mokymosi-planas-8d570031417f4e3a849e45619d7186c2';
+const HEYGEN_EMBED_URL = 'https://app.heygen.com/embeds/8d570031417f4e3a849e45619d7186c2';
 
 const TALLY_EMBED_URL =
   'https://tally.so/embed/GxaQeQ?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1';
@@ -265,23 +266,20 @@ function renderLanding() {
         </p>
 
         <div class="video-embed" id="video-embed">
-          <a
-            href="${HEYGEN_VIDEO_URL}"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="video-embed__fallback"
-            id="video-fallback"
-            aria-label="Peržiūrėti SkillWeek AI naudojimosi instrukciją"
-          >
-            <span class="video-embed__play-icon" aria-hidden="true">▶</span>
-            <span class="video-embed__fallback-text">SkillWeek AI – naudojimosi instrukcija</span>
-            <span class="btn btn--primary video-embed__cta">Peržiūrėti instrukciją</span>
-          </a>
+          <iframe
+            class="video-embed__iframe"
+            id="heygen-iframe"
+            src="${HEYGEN_EMBED_URL}"
+            title="SkillWeek AI naudojimosi instrukcija"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowfullscreen
+            loading="lazy"
+          ></iframe>
         </div>
 
         <p class="video-section__backup">
           <a href="${HEYGEN_VIDEO_URL}" target="_blank" rel="noopener noreferrer">
-            Atidaryti vaizdo įrašą naujame lange
+            Nepavyksta paleisti? Atidaryti naujame lange
           </a>
         </p>
 
