@@ -27,7 +27,6 @@ const app = document.getElementById('app');
 const HEYGEN_VIDEO_URL =
   'https://app.heygen.com/videos/skillweek-ai-tavo-mokymosi-planas-8d570031417f4e3a849e45619d7186c2';
 
-const TALLY_FORM_URL = 'https://tally.so/r/GxaQeQ';
 const TALLY_EMBED_URL =
   'https://tally.so/embed/GxaQeQ?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1';
 
@@ -49,6 +48,7 @@ let state = {
 
 async function init() {
   await loadKnowledgeBase();
+  setupTallyFormListener();
 
   const savedAnswers = loadAnswers();
   const savedResult = loadResult();
@@ -146,6 +146,10 @@ function handleRestart() {
     error: null,
   };
   render();
+}
+
+function goToLanding() {
+  handleRestart();
 }
 
 async function handleCopyResult() {
@@ -621,22 +625,18 @@ function renderResult() {
             title="SkillWeek AI – Atsiliepimas"
           ></iframe>
           <div class="feedback-embed__fallback" id="tally-fallback" hidden>
-            <a
-              href="${TALLY_FORM_URL}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn--primary"
-            >
-              Pateikti atsiliepimą
-            </a>
+            <button type="button" class="btn btn--primary" id="btn-go-home-fallback">
+              Grįžti į pradžią
+            </button>
           </div>
         </div>
 
-        <p class="feedback-section__backup">
-          <a href="${TALLY_FORM_URL}" target="_blank" rel="noopener noreferrer">
-            Atidaryti formą naujame lange
-          </a>
-        </p>
+        <div class="feedback-complete" id="feedback-complete" hidden>
+          <p class="feedback-complete__text">Ačiū už atsiliepimą!</p>
+          <button type="button" class="btn btn--primary btn--large" id="btn-go-home">
+            Grįžti į pradžią
+          </button>
+        </div>
       </section>
     </div>
   `;
@@ -645,7 +645,40 @@ function renderResult() {
 function bindResultEvents() {
   document.getElementById('btn-copy-top')?.addEventListener('click', handleCopyResult);
   document.getElementById('btn-restart')?.addEventListener('click', handleRestart);
+  document.getElementById('btn-go-home')?.addEventListener('click', goToLanding);
+  document.getElementById('btn-go-home-fallback')?.addEventListener('click', goToLanding);
   setupTallyEmbed();
+}
+
+function setupTallyFormListener() {
+  if (window._skillweekTallyListener) return;
+  window._skillweekTallyListener = true;
+
+  window.addEventListener('message', (event) => {
+    if (event.origin !== 'https://tally.so' && event.origin !== 'https://tally.io') {
+      return;
+    }
+
+    let data = event.data;
+    if (typeof data === 'string') {
+      try {
+        data = JSON.parse(data);
+      } catch {
+        if (!data.includes('Tally.FormSubmitted')) return;
+        showFeedbackComplete();
+        return;
+      }
+    }
+
+    if (data?.event === 'Tally.FormSubmitted') {
+      showFeedbackComplete();
+    }
+  });
+}
+
+function showFeedbackComplete() {
+  document.getElementById('feedback-embed')?.setAttribute('hidden', '');
+  document.getElementById('feedback-complete')?.removeAttribute('hidden');
 }
 
 function setupTallyEmbed() {
