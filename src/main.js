@@ -26,7 +26,6 @@ const app = document.getElementById('app');
 
 const HEYGEN_VIDEO_URL =
   'https://app.heygen.com/videos/skillweek-ai-tavo-mokymosi-planas-8d570031417f4e3a849e45619d7186c2';
-const HEYGEN_EMBED_URL = 'https://app.heygen.com/share/8d570031417f4e3a849e45619d7186c2';
 
 const TALLY_FORM_URL = 'https://tally.so/r/GxaQeQ';
 const TALLY_EMBED_URL =
@@ -262,25 +261,18 @@ function renderLanding() {
         </p>
 
         <div class="video-embed" id="video-embed">
-          <iframe
-            class="video-embed__iframe"
-            id="heygen-iframe"
-            src="${HEYGEN_EMBED_URL}"
-            title="SkillWeek AI naudojimosi instrukcija"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-            allowfullscreen
-            loading="lazy"
-            hidden
-          ></iframe>
-          <div class="video-embed__fallback" id="video-fallback">
-            <div class="video-embed__fallback-inner">
-              <span class="video-embed__play-icon" aria-hidden="true">▶</span>
-              <p class="video-embed__fallback-text">SkillWeek AI – naudojimosi instrukcija</p>
-              <button type="button" class="btn btn--primary" id="btn-watch-video">
-                Peržiūrėti instrukciją
-              </button>
-            </div>
-          </div>
+          <a
+            href="${HEYGEN_VIDEO_URL}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="video-embed__fallback"
+            id="video-fallback"
+            aria-label="Peržiūrėti SkillWeek AI naudojimosi instrukciją"
+          >
+            <span class="video-embed__play-icon" aria-hidden="true">▶</span>
+            <span class="video-embed__fallback-text">SkillWeek AI – naudojimosi instrukcija</span>
+            <span class="btn btn--primary video-embed__cta">Peržiūrėti instrukciją</span>
+          </a>
         </div>
 
         <p class="video-section__backup">
@@ -313,21 +305,6 @@ function renderLanding() {
 function bindLandingEvents() {
   document.getElementById('btn-start')?.addEventListener('click', startQuestionnaire);
   document.getElementById('btn-start-hero')?.addEventListener('click', startQuestionnaire);
-
-  setupVideoEmbed();
-}
-
-function setupVideoEmbed() {
-  const iframe = document.getElementById('heygen-iframe');
-  const fallback = document.getElementById('video-fallback');
-  const watchBtn = document.getElementById('btn-watch-video');
-  if (!iframe || !fallback || !watchBtn) return;
-
-  watchBtn.addEventListener('click', () => {
-    iframe.hidden = false;
-    fallback.hidden = true;
-    window.open(HEYGEN_VIDEO_URL, '_blank', 'noopener,noreferrer');
-  });
 }
 
 /* ── Klausimynas ── */

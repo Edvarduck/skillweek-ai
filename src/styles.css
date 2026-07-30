@@ -269,9 +269,24 @@ button {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.75rem;
   padding: 1.5rem;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.video-embed__fallback:hover {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.video-embed__fallback:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
 }
 
 .video-embed__fallback-inner {
@@ -299,10 +314,12 @@ button {
   color: #fff;
   font-weight: 600;
   font-size: 1rem;
+  text-align: center;
 }
 
-.video-embed__fallback .btn {
+.video-embed__cta {
   margin-top: 0.25rem;
+  pointer-events: none;
 }
 
 .video-section__backup {
